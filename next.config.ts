@@ -61,6 +61,7 @@ const nextConfig: NextConfig = {
       beforeFiles: [
         { source: "/nesammim", destination: "/nesammim/index.html" },
         { source: "/nesammim/", destination: "/nesammim/index.html" },
+        { source: "/nesammim/privacy", destination: "/nesammim/privacy/index.html" },
       ],
     };
   },
