@@ -47,6 +47,14 @@ alleen naar het accountadres `nathan@setpiece.nl` verzenden. Verifieer
 wordt gewijzigd naar `website@setpiece.nl` en de ontvanger eventueel naar
 `hallo@setpiece.nl`.
 
+Aanmeldingen op de Nes Ammim-pagina gaan naar `/nesammim/api/aanmelden`.
+Die route mailt via Resend naar `AANMELD_TO` (standaard `hrm@nesammim.com`)
+en slaat niets op. Zonder `RESEND_API_KEY` of `AANMELD_FROM` antwoordt de
+route 503 en toont het formulier een fout, geen bedankje. `AANMELD_FROM` moet
+een afzender zijn op een domein dat in hetzelfde Resend-account geverifieerd
+is. De testafzender `onboarding@resend.dev` kan niet naar `hrm@nesammim.com`
+versturen.
+
 ### Database en deployment
 
 Pas vóór de eerste deployment van de beveiligde formulieren de migratie in

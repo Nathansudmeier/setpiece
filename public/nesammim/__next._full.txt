@@ -3,7 +3,7 @@
 3:I[39756,["$2"],"default"]
 4:I[37457,["$2"],"default"]
 6:"/nesammim/_next/static/chunks/3i_td5mfz4x-q.js"
-7:"/nesammim/_next/static/chunks/0qj3t_q4ypgpk.js"
+7:"/nesammim/_next/static/chunks/0qj3t_q4ypgpk.js?v=20261215"
 8:I[85437,["$2","$6","$7"],"Image"]
 1c:"ViewportBoundary"
 1d:I[97367,["$2"],"$1c"]
@@ -40,7 +40,7 @@ f:["$","div",null,{"className":"band","aria-hidden":"true","children":["$","div"
 17:["$","$L29",null,{}]
 18:["$","$L2a",null,{}]
 19:["$","script","script-0",{"src":"/nesammim/_next/static/chunks/3i_td5mfz4x-q.js","async":true,"nonce":"$undefined"}]
-1a:["$","script","script-1",{"src":"/nesammim/_next/static/chunks/0qj3t_q4ypgpk.js","async":true,"nonce":"$undefined"}]
+1a:["$","script","script-1",{"src":"/nesammim/_next/static/chunks/0qj3t_q4ypgpk.js?v=20261215","async":true,"nonce":"$undefined"}]
 1b:["$","$L2b",null,{"children":["$","$21",null,{"name":"Next.MetadataOutlet","children":"$@2c"}]}]
 1e:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#21201E"}]]
 2d:I[27201,["$2"],"IconMark"]

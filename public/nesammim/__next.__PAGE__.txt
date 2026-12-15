@@ -3,7 +3,7 @@
 3:I[39756,["$2"],"default"]
 4:I[37457,["$2"],"default"]
 8:"/nesammim/_next/static/chunks/3i_td5mfz4x-q.js"
-9:"/nesammim/_next/static/chunks/0qj3t_q4ypgpk.js"
+9:"/nesammim/_next/static/chunks/0qj3t_q4ypgpk.js?v=20261215"
 a:I[85437,["$2","$8","$9"],"Image"]
 c:I[83872,["$2","$8","$9"],"default"]
 1e:"ViewportBoundary"
@@ -38,7 +38,7 @@ f:["$","div",null,{"className":"hero__onder donker","children":["$","div",null,{
 18:["$","$L2b",null,{}]
 19:["$","$L2c",null,{}]
 1a:["$","script","script-0",{"src":"/nesammim/_next/static/chunks/3i_td5mfz4x-q.js","async":true}]
-1b:["$","script","script-1",{"src":"/nesammim/_next/static/chunks/0qj3t_q4ypgpk.js","async":true}]
+1b:["$","script","script-1",{"src":"/nesammim/_next/static/chunks/0qj3t_q4ypgpk.js?v=20261215","async":true}]
 1c:["$","$L2d",null,{"children":["$","$22",null,{"name":"Next.MetadataOutlet","children":"$@2e"}]}]
 6:300
 2e:null
