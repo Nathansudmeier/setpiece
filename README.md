@@ -47,6 +47,14 @@ alleen naar het accountadres `nathan@setpiece.nl` verzenden. Verifieer
 wordt gewijzigd naar `website@setpiece.nl` en de ontvanger eventueel naar
 `hallo@setpiece.nl`.
 
+Aanmeldingen op de Nes Ammim-pagina gaan naar `/nesammim/api/aanmelden`.
+Die route bewaart een geldige aanmelding in `public.nesammim_aanmeldingen`
+via de bestaande server-sleutel en verstuurt geen mail. Het bedankje komt
+pas terug nadat de rij is opgeslagen. De migratie in `supabase/migrations/`
+moet op de database staan voordat dat lukt; zonder tabel antwoordt de route
+met een fout. `reported_at` blijft leeg tot een dagelijkse verzameling de rij
+heeft meegenomen.
+
 ### Database en deployment
 
 Pas vóór de eerste deployment van de beveiligde formulieren de migratie in

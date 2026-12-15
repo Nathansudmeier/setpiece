@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs && tsx --test tests/aanmelden.test.ts",
     "typecheck": "tsc --noEmit",
     "verify": "npm run lint && npm run test && npm run build",
     "test:billing:sql": "node --test --test-concurrency=1 tests/billing/database.test.mjs tests/billing/lifecycle.test.mjs tests/billing/security.test.mjs tests/billing/outbox.test.mjs tests/billing/concurrency.test.mjs tests/billing/numbering.test.mjs",
