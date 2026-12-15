@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { insertNesammimAanmelding } from "@/lib/aanmelden/store";
 import { submitAanmelding } from "@/lib/aanmelden/submit";
-import { createAanmeldingMailer } from "@/lib/email/aanmelding-notification";
 import { hasValidOrigin, requestIsTooLarge } from "@/lib/security/request";
 
 export const runtime = "nodejs";
@@ -47,11 +47,11 @@ export async function POST(request: NextRequest) {
   }
 
   const result = await submitAanmelding(fieldsFromFormData(form), {
-    mailer: createAanmeldingMailer(),
+    store: { insert: insertNesammimAanmelding },
   });
 
   const loggedStatus =
-    result.reason === "sent" ? "accepted" : result.status >= 500 ? "failed" : "rejected";
+    result.reason === "stored" ? "accepted" : result.status >= 500 ? "failed" : "rejected";
   logAanmelding(loggedStatus, startedAt, result.reason);
 
   return NextResponse.json(result.body, { status: result.status });

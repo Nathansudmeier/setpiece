@@ -48,12 +48,12 @@ wordt gewijzigd naar `website@setpiece.nl` en de ontvanger eventueel naar
 `hallo@setpiece.nl`.
 
 Aanmeldingen op de Nes Ammim-pagina gaan naar `/nesammim/api/aanmelden`.
-Die route mailt via Resend naar `AANMELD_TO` (standaard `hrm@nesammim.com`)
-en slaat niets op. Zonder `RESEND_API_KEY` of `AANMELD_FROM` antwoordt de
-route 503 en toont het formulier een fout, geen bedankje. `AANMELD_FROM` moet
-een afzender zijn op een domein dat in hetzelfde Resend-account geverifieerd
-is. De testafzender `onboarding@resend.dev` kan niet naar `hrm@nesammim.com`
-versturen.
+Die route bewaart een geldige aanmelding in `public.nesammim_aanmeldingen`
+via de bestaande server-sleutel en verstuurt geen mail. Het bedankje komt
+pas terug nadat de rij is opgeslagen. De migratie in `supabase/migrations/`
+moet op de database staan voordat dat lukt; zonder tabel antwoordt de route
+met een fout. `reported_at` blijft leeg tot een dagelijkse verzameling de rij
+heeft meegenomen.
 
 ### Database en deployment
 

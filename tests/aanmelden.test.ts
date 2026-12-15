@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import {
-  aanmeldingConfig,
-  assertResendAccepted,
-  submitAanmelding,
-  type AanmeldingMail,
-} from "../lib/aanmelden/submit";
+import { submitAanmelding, type AanmeldingRow } from "../lib/aanmelden/submit";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -27,23 +22,19 @@ const validFields = {
   website: "",
 };
 
-function mailer(send: (mail: AanmeldingMail) => Promise<void>) {
-  return {
-    from: "Nes Ammim <aanmelden@example.com>",
-    to: "hrm@nesammim.com",
-    send,
-  };
+function store(insert: (row: AanmeldingRow) => Promise<{ id: string }>) {
+  return { insert };
 }
 
-test("een geldige aanmelding mailt naar HR en zegt pas daarna dat het gelukt is", async () => {
-  let resolveSend: (() => void) | undefined;
-  const sent: AanmeldingMail[] = [];
+test("een geldige aanmelding wordt opgeslagen en zegt pas daarna dat het gelukt is", async () => {
+  let resolveInsert: ((value: { id: string }) => void) | undefined;
+  const rows: AanmeldingRow[] = [];
   const pending = submitAanmelding(validFields, {
-    mailer: mailer(
-      (mail) =>
+    store: store(
+      (row) =>
         new Promise((resolve) => {
-          sent.push(mail);
-          resolveSend = () => resolve();
+          rows.push(row);
+          resolveInsert = resolve;
         }),
     ),
   });
@@ -54,59 +45,53 @@ test("een geldige aanmelding mailt naar HR en zegt pas daarna dat het gelukt is"
     settled = true;
   });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(settled, false, "succes mag niet terugkomen voordat de mail verstuurd is");
+  assert.equal(settled, false, "succes mag niet terugkomen voordat de rij is opgeslagen");
 
-  assert.equal(sent.length, 1);
-  resolveSend?.();
+  assert.equal(rows.length, 1);
+  resolveInsert?.({ id: "rij-1" });
   const result = await pending;
 
   assert.equal(result.status, 200);
   assert.deepEqual(result.body, { ok: true });
-  assert.equal(result.reason, "sent");
-  assert.equal(sent[0]?.from, "Nes Ammim <aanmelden@example.com>");
-  assert.equal(sent[0]?.to, "hrm@nesammim.com");
-  assert.equal(sent[0]?.replyTo, "ada@example.com");
-  assert.match(sent[0]?.subject ?? "", /Ada Lovelace/);
-  assert.doesNotMatch(sent[0]?.subject ?? "", /[\r\n]/);
-  assert.match(sent[0]?.text ?? "", /Ada Lovelace/);
-  assert.match(sent[0]?.text ?? "", /ada@example.com/);
-  assert.match(sent[0]?.text ?? "", /vrouw/);
-  assert.match(sent[0]?.text ?? "", /kom\.nesammim\.nl/);
-  assert.match(sent[0]?.text ?? "", /utm_source: meta/);
-  assert.match(sent[0]?.text ?? "", /utm_content: video-1/);
-  assert.match(sent[0]?.text ?? "", /gclid: klik-123/);
-  assert.match(sent[0]?.text ?? "", /hrm@nesammim.com/);
-  assert.doesNotMatch(sent[0]?.text ?? "", /html|Demo/);
+  assert.equal(result.reason, "stored");
+  assert.deepEqual(rows[0], {
+    naam: "Ada Lovelace",
+    email: "ada@example.com",
+    geslacht: "vrouw",
+    akkoord: "ja",
+    bron: "kom.nesammim.nl",
+    utm_source: "meta",
+    utm_medium: "cpc",
+    utm_campaign: "tussenjaar",
+    utm_content: "video-1",
+    utm_term: null,
+    fbclid: null,
+    gclid: "klik-123",
+  });
+  assert.equal("website" in (rows[0] ?? {}), false);
 });
 
-test("een mislukte verzending krijgt geen bedankje", async () => {
+test("een mislukte opslag krijgt geen bedankje", async () => {
   const result = await submitAanmelding(validFields, {
-    mailer: mailer(async () => {
-      throw new Error("Resend-weigeringscode: validation_error");
+    store: store(async () => {
+      throw new Error("insert failed");
     }),
   });
 
-  assert.equal(result.status, 502);
-  assert.equal("ok" in result.body, false);
-  assert.match("error" in result.body ? result.body.error : "", /versturen/);
-  assert.equal(result.reason, "resend_rejected");
-});
-
-test("zonder Resend-configuratie wordt niets als gelukt gemeld", async () => {
-  const result = await submitAanmelding(validFields, { mailer: null });
-
   assert.equal(result.status, 503);
   assert.equal("ok" in result.body, false);
-  assert.equal(result.reason, "missing_config");
+  assert.match("error" in result.body ? result.body.error : "", /opslaan/);
+  assert.equal(result.reason, "store_failed");
 });
 
-test("een ingevulde honeypot verstuurt niets en laat de bot denken dat het lukte", async () => {
+test("een ingevulde honeypot slaat niets op en laat de bot denken dat het lukte", async () => {
   let calls = 0;
   const result = await submitAanmelding(
     { ...validFields, website: "https://spam.example" },
     {
-      mailer: mailer(async () => {
+      store: store(async () => {
         calls += 1;
+        return { id: "nooit" };
       }),
     },
   );
@@ -117,7 +102,7 @@ test("een ingevulde honeypot verstuurt niets en laat de bot denken dat het lukte
   assert.equal(calls, 0);
 });
 
-test("ongeldige aanmeldingen worden geweigerd en niet gemaild", async () => {
+test("ongeldige aanmeldingen worden geweigerd en niet opgeslagen", async () => {
   const cases = [
     { ...validFields, naam: "   " },
     { ...validFields, email: "geen-adres" },
@@ -128,8 +113,9 @@ test("ongeldige aanmeldingen worden geweigerd en niet gemaild", async () => {
   for (const fields of cases) {
     let calls = 0;
     const result = await submitAanmelding(fields, {
-      mailer: mailer(async () => {
+      store: store(async () => {
         calls += 1;
+        return { id: "nooit" };
       }),
     });
     assert.equal(result.status, 422, JSON.stringify(fields));
@@ -140,15 +126,22 @@ test("ongeldige aanmeldingen worden geweigerd en niet gemaild", async () => {
 });
 
 test("de vaste geslachtskeuze met spaties is geldig", async () => {
+  const rows: AanmeldingRow[] = [];
   const result = await submitAanmelding(
     { ...validFields, geslacht: "zeg ik liever niet" },
-    { mailer: mailer(async () => {}) },
+    {
+      store: store(async (row) => {
+        rows.push(row);
+        return { id: "rij-2" };
+      }),
+    },
   );
   assert.equal(result.status, 200);
+  assert.equal(rows[0]?.geslacht, "zeg ik liever niet");
 });
 
-test("geslacht mag leeg blijven en stuurtekens komen niet in de mail", async () => {
-  const sent: AanmeldingMail[] = [];
+test("leeg geslacht en stuurtekens komen schoon in de rij", async () => {
+  const rows: AanmeldingRow[] = [];
   const result = await submitAanmelding(
     {
       ...validFields,
@@ -157,94 +150,99 @@ test("geslacht mag leeg blijven en stuurtekens komen niet in de mail", async () 
       email: "ada@example.com",
     },
     {
-      mailer: mailer(async (mail) => {
-        sent.push(mail);
+      store: store(async (row) => {
+        rows.push(row);
+        return { id: "rij-3" };
       }),
     },
   );
 
   assert.equal(result.status, 200);
-  assert.match(sent[0]?.text ?? "", /Ada Lovelace/);
-  assert.match(sent[0]?.text ?? "", /niet ingevuld/);
-  assert.doesNotMatch(sent[0]?.text ?? "", /\u0000/);
-  assert.doesNotMatch(sent[0]?.subject ?? "", /\n/);
+  assert.equal(rows[0]?.naam, "Ada Lovelace");
+  assert.equal(rows[0]?.geslacht, null);
+  assert.doesNotMatch(rows[0]?.naam ?? "", /\u0000/);
 });
 
 test("te lange velden worden afgekapt", async () => {
-  const sent: AanmeldingMail[] = [];
+  const rows: AanmeldingRow[] = [];
   await submitAanmelding(
     { ...validFields, naam: "A".repeat(500), utm_source: "u".repeat(500) },
     {
-      mailer: mailer(async (mail) => {
-        sent.push(mail);
+      store: store(async (row) => {
+        rows.push(row);
+        return { id: "rij-4" };
       }),
     },
   );
 
-  assert.match(sent[0]?.text ?? "", /^Naam: A{200}$/m);
-  assert.doesNotMatch(sent[0]?.text ?? "", /A{201}/);
-  assert.match(sent[0]?.text ?? "", /^utm_source: u{200}$/m);
-  assert.doesNotMatch(sent[0]?.text ?? "", /u{201}/);
+  assert.equal(rows[0]?.naam, "A".repeat(200));
+  assert.equal(rows[0]?.utm_source, "u".repeat(200));
 });
 
-test("configuratie eist een sleutel en afzender, en mailt standaard naar HR", () => {
-  assert.equal(aanmeldingConfig({}), null);
-  assert.equal(aanmeldingConfig({ RESEND_API_KEY: "test-sleutel" }), null);
-  assert.deepEqual(
-    aanmeldingConfig({
-      RESEND_API_KEY: "test-sleutel",
-      AANMELD_FROM: "Nes Ammim <aanmelden@example.com>",
-    }),
-    {
-      apiKey: "test-sleutel",
-      from: "Nes Ammim <aanmelden@example.com>",
-      to: "hrm@nesammim.com",
-    },
-  );
-  assert.equal(
-    aanmeldingConfig({
-      RESEND_API_KEY: "test-sleutel",
-      AANMELD_FROM: "Nes Ammim <aanmelden@example.com>",
-      AANMELD_TO: "hr@example.com",
-    })?.to,
-    "hr@example.com",
-  );
-});
-
-test("een Resend-fout wordt een weigering zonder de inhoud van de mail", () => {
-  assert.throws(
-    () => assertResendAccepted({ error: { name: "validation_error" } }),
-    /Resend-weigeringscode: validation_error/,
-  );
-  assert.doesNotThrow(() => assertResendAccepted({ error: null }));
-});
-
-test("het formulier op de pagina post echt en toont de demomelding niet meer als succes", () => {
+test("het formulier post nog en de demomodus blijft uit", () => {
   const js = read("public/nesammim/_next/static/chunks/0qj3t_q4ypgpk.js");
   const html = read("public/nesammim/index.html");
 
   assert.match(js, /demo:!1/);
   assert.doesNotMatch(js, /demo:!0/);
   assert.match(js, /formEndpoint:.{0,80}\/nesammim\/api\/aanmelden/);
-  assert.match(js, /fetch\(l\.B\.formEndpoint/);
   assert.match(js, /Er ging iets mis bij het versturen/);
   assert.match(html, /0qj3t_q4ypgpk\.js\?v=20261215/);
 });
 
-test("de route mailt via Resend en slaat de aanmelding nergens op", () => {
+test("de route slaat op in de eigen tabel en mailt niet", () => {
   const route = read("app/nesammim/api/aanmelden/route.ts");
-  const mailerSource = read("lib/email/aanmelding-notification.ts");
   const submitSource = read("lib/aanmelden/submit.ts");
+  const storeSource = read("lib/aanmelden/store.ts");
   const example = read(".env.example");
-  const combined = route + mailerSource + submitSource;
+  const readme = read("README.md");
+  const signupSources = route + submitSource + storeSource;
 
   assert.match(route, /submitAanmelding/);
   assert.match(route, /formData/);
-  assert.match(route, /createAanmeldingMailer/);
-  assert.match(mailerSource, /replyTo: mail\.replyTo/);
-  assert.match(mailerSource, /assertResendAccepted/);
-  assert.doesNotMatch(mailerSource, /html:/);
-  assert.doesNotMatch(combined, /supabase|contact_submissions|\.insert\(/);
-  assert.match(example, /AANMELD_FROM=/);
-  assert.match(example, /AANMELD_TO=/);
+  assert.match(storeSource, /nesammim_aanmeldingen/);
+  assert.match(storeSource, /\.insert\(/);
+  assert.match(storeSource, /getSupabaseAdminClient/);
+  assert.match(readme, /nesammim_aanmeldingen/);
+  assert.doesNotMatch(signupSources, /AANMELD_FROM|AANMELD_TO|aanmelding-notification|resend/i);
+  assert.doesNotMatch(example + readme, /AANMELD_FROM|AANMELD_TO/);
+  assert.doesNotMatch(signupSources, /contact_submissions/);
+});
+
+test("de migratie maakt een afgeschermde tabel met een markering voor de dagelijkse verzameling", () => {
+  const name = readdirSync(new URL("../supabase/migrations", import.meta.url)).find((file) =>
+    file.endsWith("_nesammim_aanmeldingen.sql"),
+  );
+  assert.ok(name, "migratiebestand ontbreekt");
+  const migration = read(`supabase/migrations/${name}`);
+
+  assert.match(migration, /create table public\.nesammim_aanmeldingen/);
+  assert.match(migration, /created_at timestamptz not null default now\(\)/);
+  assert.match(migration, /reported_at timestamptz/);
+  assert.match(migration, /naam text not null/);
+  assert.match(migration, /email text not null/);
+  assert.match(migration, /geslacht text/);
+  assert.match(migration, /akkoord text not null/);
+  assert.match(migration, /enable row level security/);
+  assert.match(migration, /revoke all on table public\.nesammim_aanmeldingen from public, anon, authenticated/);
+  assert.match(migration, /grant select, insert, update on table public\.nesammim_aanmeldingen to service_role/);
+  assert.match(migration, /where reported_at is null/);
+  assert.doesNotMatch(migration, /create policy/i);
+  assert.doesNotMatch(migration, /to anon|to authenticated/);
+});
+
+test("de privacytekst zegt dat de aanmelding wordt opgeslagen en dat HR ze ontvangt", () => {
+  const page = [
+    read("public/nesammim/privacy/index.html"),
+    read("public/nesammim/privacy/index.txt"),
+    read("public/nesammim/privacy/__next._full.txt"),
+    read("public/nesammim/privacy/__next.privacy.__PAGE__.txt"),
+  ].join("\n");
+
+  assert.match(page, /Je aanmelding wordt opgeslagen/);
+  assert.match(page, /HR van Nes Ammim ontvangt de aanmeldingen/);
+  assert.doesNotMatch(page, /komt binnen bij/);
+  assert.doesNotMatch(page, /Resend/);
+  assert.match(page, /mailto:hrm@nesammim\.com/);
+  assert.match(page, /Autoriteit Persoonsgegevens/);
 });

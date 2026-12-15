@@ -5,6 +5,43 @@ import { createClient } from "@supabase/supabase-js";
 type Database = {
   public: {
     Tables: {
+      nesammim_aanmeldingen: {
+        Row: {
+          id: string;
+          created_at: string;
+          reported_at: string | null;
+          naam: string;
+          email: string;
+          geslacht: string | null;
+          akkoord: string;
+          bron: string | null;
+          utm_source: string | null;
+          utm_medium: string | null;
+          utm_campaign: string | null;
+          utm_content: string | null;
+          utm_term: string | null;
+          fbclid: string | null;
+          gclid: string | null;
+        };
+        Insert: {
+          naam: string;
+          email: string;
+          geslacht?: string | null;
+          akkoord: string;
+          bron?: string | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
+          utm_content?: string | null;
+          utm_term?: string | null;
+          fbclid?: string | null;
+          gclid?: string | null;
+        };
+        Update: {
+          reported_at?: string | null;
+        };
+        Relationships: [];
+      };
       contact_submissions: {
         Row: {
           id: string;
