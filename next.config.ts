@@ -46,6 +46,12 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
       // Nes Ammim-preview: statische export in public/nesammim, niet indexeren.
+      // Host-waarde is een regex; punten zijn geëscaped zodat alleen dit domein matcht.
+      {
+        source: "/",
+        has: [{ type: "host", value: "kom\\.nesammim\\.nl" }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
       {
         source: "/nesammim",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
@@ -59,6 +65,13 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
+        // kom.nesammim.nl: de root toont de Nes Ammim-wervingspagina.
+        // Interne rewrite, geen redirect, zodat de adresbalk op deze host blijft.
+        {
+          source: "/",
+          has: [{ type: "host", value: "kom\\.nesammim\\.nl" }],
+          destination: "/nesammim/index.html",
+        },
         { source: "/nesammim", destination: "/nesammim/index.html" },
         { source: "/nesammim/", destination: "/nesammim/index.html" },
         { source: "/nesammim/privacy", destination: "/nesammim/privacy/index.html" },
