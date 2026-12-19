@@ -35,6 +35,8 @@ TURNSTILE_SECRET_KEY=           # Alleen server-side
 RESEND_API_KEY=                 # Alleen server-side
 CONTACT_NOTIFICATION_FROM=Setpiece Website <onboarding@resend.dev>
 CONTACT_NOTIFICATION_TO=nathan@setpiece.nl
+NEXT_PUBLIC_GA4_ID=              # GA4-meet-ID voor kom.nesammim.nl, vorm G-XXXXXXXX
+NEXT_PUBLIC_META_PIXEL_ID=       # Meta Pixel-ID voor kom.nesammim.nl, alleen cijfers
 ```
 
 Dezelfde variabelen staan in Vercel als project environment variables.
@@ -46,6 +48,11 @@ alleen naar het accountadres `nathan@setpiece.nl` verzenden. Verifieer
 `setpiece.nl` in een Resend-account met een vrij domeinslot voordat de afzender
 wordt gewijzigd naar `website@setpiece.nl` en de ontvanger eventueel naar
 `hallo@setpiece.nl`.
+
+De Nes Ammim-wervingspagina leest `NEXT_PUBLIC_GA4_ID` en
+`NEXT_PUBLIC_META_PIXEL_ID` via `/nesammim/api/tracking`. Ontbrekende of
+placeholderwaarden (`GA4_ID`, `META_PIXEL_ID`) laden geen Google- of
+Meta-scripts. Zet de echte IDs in Vercel en deploy opnieuw.
 
 Aanmeldingen op de Nes Ammim-pagina gaan naar `/nesammim/api/aanmelden`.
 Die route bewaart een geldige aanmelding in `public.nesammim_aanmeldingen`
