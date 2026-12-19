@@ -187,7 +187,13 @@ test("het formulier post nog en de demomodus blijft uit", () => {
   assert.doesNotMatch(js, /demo:!0/);
   assert.match(js, /formEndpoint:.{0,80}\/nesammim\/api\/aanmelden/);
   assert.match(js, /Er ging iets mis bij het versturen/);
-  assert.match(html, /0qj3t_q4ypgpk\.js\?v=20261215/);
+  assert.match(html, /0qj3t_q4ypgpk\.js\?v=20261219/);
+  assert.doesNotMatch(html, /noindex, nofollow/);
+  assert.match(js, /\/nesammim\/api\/tracking/);
+  assert.match(js, /geldigGa4/);
+  assert.match(js, /geldigPixel/);
+  assert.doesNotMatch(js, /\|\|"GA4_ID"/);
+  assert.doesNotMatch(js, /\|\|"META_PIXEL_ID"/);
 });
 
 test("de route slaat op in de eigen tabel en mailt niet", () => {

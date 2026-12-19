@@ -5,13 +5,13 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
-  "form-action 'self' mailto:",
-  "img-src 'self' data: blob:",
+  "form-action 'self' mailto: https://www.facebook.com",
+  "img-src 'self' data: blob: https://www.facebook.com https://connect.facebook.net https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com`,
-  "connect-src 'self' https://challenges.cloudflare.com https://*.supabase.co https://vitals.vercel-insights.com https://va.vercel-scripts.com",
-  "frame-src https://challenges.cloudflare.com",
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://challenges.cloudflare.com https://connect.facebook.net https://www.googletagmanager.com`,
+  "connect-src 'self' https://challenges.cloudflare.com https://*.supabase.co https://vitals.vercel-insights.com https://va.vercel-scripts.com https://www.facebook.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com",
+  "frame-src https://challenges.cloudflare.com https://www.facebook.com",
   "worker-src 'self' blob:",
   "upgrade-insecure-requests",
 ].join("; ");
@@ -45,21 +45,6 @@ const nextConfig: NextConfig = {
         source: "/beheer/facturen/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
-      // Nes Ammim-preview: statische export in public/nesammim, niet indexeren.
-      // Host-waarde is een regex; punten zijn geëscaped zodat alleen dit domein matcht.
-      {
-        source: "/",
-        has: [{ type: "host", value: "kom\\.nesammim\\.nl" }],
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
-      {
-        source: "/nesammim",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
-      {
-        source: "/nesammim/:path*",
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
     ];
   },
   async rewrites() {
@@ -87,6 +72,19 @@ const nextConfig: NextConfig = {
       { source: "/cases/merkstrategie", destination: "/praktijkvoorbeelden", permanent: true },
       { source: "/cases/digitale-identiteit", destination: "/praktijkvoorbeelden", permanent: true },
       { source: "/cases/ai-strategie", destination: "/praktijkvoorbeelden", permanent: true },
+      // kom.nesammim.nl/privacy hoort bij de wervingspagina, niet bij Setpiece.
+      {
+        source: "/privacy",
+        has: [{ type: "host", value: "kom\\.nesammim\\.nl" }],
+        destination: "/nesammim/privacy",
+        permanent: true,
+      },
+      {
+        source: "/privacy/",
+        has: [{ type: "host", value: "kom\\.nesammim\\.nl" }],
+        destination: "/nesammim/privacy",
+        permanent: true,
+      },
     ];
   },
 };
