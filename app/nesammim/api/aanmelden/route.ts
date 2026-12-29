@@ -1,8 +1,15 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 
-import { insertNesammimAanmelding } from "@/lib/aanmelden/store";
+import { meldOpenAanmeldingen } from "@/lib/aanmelden/melding";
+import {
+  insertNesammimAanmelding,
+  listOpenAanmeldingen,
+  markAanmeldingReported,
+} from "@/lib/aanmelden/store";
 import { submitAanmelding } from "@/lib/aanmelden/submit";
-import { hasValidOrigin, requestIsTooLarge } from "@/lib/security/request";
+import { sendAanmeldingNotification } from "@/lib/email/aanmelding-notification";
+import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { getClientIp, hasValidOrigin, requestIsTooLarge } from "@/lib/security/request";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +37,23 @@ function logAanmelding(
   );
 }
 
+async function meldAanHr() {
+  try {
+    const { sent, failed } = await meldOpenAanmeldingen({
+      listOpen: listOpenAanmeldingen,
+      send: sendAanmeldingNotification,
+      markReported: markAanmeldingReported,
+    });
+    console.info(JSON.stringify({ event: "aanmelding_melding", status: "done", sent }));
+    for (const { id, reason } of failed) {
+      console.error(JSON.stringify({ event: "aanmelding_melding", status: "failed", id, reason }));
+    }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "unknown_error";
+    console.error(JSON.stringify({ event: "aanmelding_melding", status: "failed", reason }));
+  }
+}
+
 export async function POST(request: NextRequest) {
   const startedAt = Date.now();
 
@@ -46,6 +70,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Ongeldige aanvraag." }, { status: 400 });
   }
 
+  try {
+    const allowed = await consumeRateLimit({
+      identifier: `nesammim-aanmelden:${getClientIp(request)}`,
+      action: "nesammim_aanmelden",
+      limit: 10,
+      windowSeconds: 30 * 60,
+    });
+    if (!allowed) {
+      logAanmelding("rejected", startedAt, "rate_limited");
+      return NextResponse.json(
+        { error: "Er zijn net veel aanmeldingen verstuurd. Probeer het later opnieuw." },
+        { status: 429 },
+      );
+    }
+  } catch {
+    logAanmelding("failed", startedAt, "rate_limit_unavailable");
+    return NextResponse.json(
+      { error: "Het versturen lukte niet. Probeer het opnieuw, of stuur een WhatsApp-bericht." },
+      { status: 503 },
+    );
+  }
+
   const result = await submitAanmelding(fieldsFromFormData(form), {
     store: { insert: insertNesammimAanmelding },
   });
@@ -53,6 +99,8 @@ export async function POST(request: NextRequest) {
   const loggedStatus =
     result.reason === "stored" ? "accepted" : result.status >= 500 ? "failed" : "rejected";
   logAanmelding(loggedStatus, startedAt, result.reason);
+
+  if (result.reason === "stored") after(meldAanHr);
 
   return NextResponse.json(result.body, { status: result.status });
 }

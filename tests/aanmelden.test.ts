@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import {
+  createMeldingText,
+  meldOpenAanmeldingen,
+  type OpenAanmelding,
+} from "../lib/aanmelden/melding";
 import { submitAanmelding, type AanmeldingRow } from "../lib/aanmelden/submit";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -196,7 +201,7 @@ test("het formulier post nog en de demomodus blijft uit", () => {
   assert.doesNotMatch(js, /\|\|"META_PIXEL_ID"/);
 });
 
-test("de route slaat op in de eigen tabel en mailt niet", () => {
+test("de route slaat op in de eigen tabel en meldt daarna aan HR", () => {
   const route = read("app/nesammim/api/aanmelden/route.ts");
   const submitSource = read("lib/aanmelden/submit.ts");
   const storeSource = read("lib/aanmelden/store.ts");
@@ -210,8 +215,11 @@ test("de route slaat op in de eigen tabel en mailt niet", () => {
   assert.match(storeSource, /\.insert\(/);
   assert.match(storeSource, /getSupabaseAdminClient/);
   assert.match(readme, /nesammim_aanmeldingen/);
-  assert.doesNotMatch(signupSources, /AANMELD_FROM|AANMELD_TO|aanmelding-notification|resend/i);
-  assert.doesNotMatch(example + readme, /AANMELD_FROM|AANMELD_TO/);
+  assert.match(route, /result\.reason === "stored"\) after\(meldAanHr\)/);
+  assert.match(route, /consumeRateLimit/);
+  assert.match(example, /^NESAMMIM_NOTIFICATION_FROM=$/m);
+  assert.match(example, /^NESAMMIM_NOTIFICATION_TO=$/m);
+  assert.match(readme, /NESAMMIM_NOTIFICATION_TO/);
   assert.doesNotMatch(signupSources, /contact_submissions/);
 });
 
@@ -247,8 +255,54 @@ test("de privacytekst zegt dat de aanmelding wordt opgeslagen en dat HR ze ontva
 
   assert.match(page, /Je aanmelding wordt opgeslagen/);
   assert.match(page, /HR van Nes Ammim ontvangt de aanmeldingen/);
+  assert.equal(page.match(/Resend verstuurt je aanmelding als e-mail naar HR/g)?.length, 5);
   assert.doesNotMatch(page, /komt binnen bij/);
-  assert.doesNotMatch(page, /Resend/);
   assert.match(page, /mailto:hrm@nesammim\.com/);
   assert.match(page, /Autoriteit Persoonsgegevens/);
+});
+
+const openAanmelding = (id: string): OpenAanmelding => ({
+  id,
+  created_at: "2026-12-29T11:30:00Z",
+  naam: "Ada Lovelace",
+  email: "ada@example.com",
+  geslacht: null,
+  utm_source: "meta",
+  utm_campaign: "tussenjaar",
+});
+
+test("een aanmelding wordt pas als gemeld gemarkeerd nadat de mail is geaccepteerd", async () => {
+  const steps: string[] = [];
+  const result = await meldOpenAanmeldingen({
+    listOpen: async () => [openAanmelding("a")],
+    send: async ({ id }) => void steps.push(`mail ${id}`),
+    markReported: async (id) => void steps.push(`gemeld ${id}`),
+  });
+
+  assert.deepEqual(steps, ["mail a", "gemeld a"]);
+  assert.deepEqual(result, { sent: 1, failed: [] });
+});
+
+test("een mislukte mail blijft open en houdt de volgende niet tegen", async () => {
+  const reported: string[] = [];
+  const result = await meldOpenAanmeldingen({
+    listOpen: async () => [openAanmelding("a"), openAanmelding("b")],
+    send: async ({ id }) => {
+      if (id === "a") throw new Error("resend_down");
+    },
+    markReported: async (id) => void reported.push(id),
+  });
+
+  assert.deepEqual(reported, ["b"]);
+  assert.deepEqual(result, { sent: 1, failed: [{ id: "a", reason: "resend_down" }] });
+});
+
+test("de mail bevat wat HR nodig heeft, in Nederlandse tijd", () => {
+  const text = createMeldingText(openAanmelding("a"));
+
+  assert.match(text, /Naam: Ada Lovelace/);
+  assert.match(text, /E-mail: ada@example\.com/);
+  assert.match(text, /Geslacht: Niet ingevuld/);
+  assert.match(text, /29 december 2026.*12:30/);
+  assert.match(text, /Via: meta \/ tussenjaar/);
 });

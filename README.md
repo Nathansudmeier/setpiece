@@ -56,11 +56,17 @@ Meta-scripts. Zet de echte IDs in Vercel en deploy opnieuw.
 
 Aanmeldingen op de Nes Ammim-pagina gaan naar `/nesammim/api/aanmelden`.
 Die route bewaart een geldige aanmelding in `public.nesammim_aanmeldingen`
-via de bestaande server-sleutel en verstuurt geen mail. Het bedankje komt
-pas terug nadat de rij is opgeslagen. De migratie in `supabase/migrations/`
-moet op de database staan voordat dat lukt; zonder tabel antwoordt de route
-met een fout. `reported_at` blijft leeg tot een dagelijkse verzameling de rij
-heeft meegenomen.
+via de bestaande server-sleutel. Het bedankje komt pas terug nadat de rij is
+opgeslagen. De migratie in `supabase/migrations/` moet op de database staan
+voordat dat lukt; zonder tabel antwoordt de route met een fout.
+
+Daarna mailt de route HR via Resend. Zet hiervoor `NESAMMIM_NOTIFICATION_FROM`
+en `NESAMMIM_NOTIFICATION_TO` in Vercel, naast `RESEND_API_KEY`. Het
+afzenderdomein moet in Resend geverifieerd zijn. `reported_at` wordt gevuld
+zodra Resend de mail accepteert. Lukt dat niet, dan blijft de rij open en gaat
+de melding mee bij de volgende aanmelding. Er is geen aparte herhaaltaak:
+zoek bij twijfel naar `aanmelding_melding` in de Vercel-logs of naar rijen
+zonder `reported_at`.
 
 ### Database en deployment
 
